@@ -20,7 +20,6 @@
     color-scheme: light;
     --pink-bg: #fde8ef; --pink-light: #fdf0f4; --pink-main: #f0518a; --pink-dark: #e8256e; --pink-border: #f9c5d8;
     --text-dark: #d41b6a; --text-body: #544F58; --text-sub: #7a737f;
-    --bar-fixed: #5a7ad4; --bar-spent: #e8256e;
     --shadow: 0 2px 8px rgba(240,81,138,0.12); --radius: 8px; --top-extra: 0px;
   }
   .standalone { --top-extra: 14px; } /* iPhoneのホーム画面アプリでは safe-area が 0 で届くことがある */
@@ -63,26 +62,20 @@
   .warn a { color: inherit; font-weight: 700; }
   .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 2px 8px; }
   h2 { font-size: 16px; color: var(--text-dark); white-space: nowrap; }
-  .legend { display: flex; gap: 10px; font-size: 11px; }
-  .legend span { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-  .legend i { width: 10px; height: 10px; border-radius: 3px; }
   .week.now { box-shadow: 0 0 0 2px var(--pink-main), var(--shadow); }
   .week-line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .week-name { font-size: 15px; font-weight: 700; color: var(--text-dark); white-space: nowrap; }
   .week-range { font-size: 12px; font-weight: 400; color: var(--text-sub); margin-left: 4px; }
   .badge { font-size: 11px; background: var(--pink-dark); color: #fff; border-radius: 10px; padding: 2px 8px; margin-left: 4px; }
-  .week-left { font-size: 12px; white-space: nowrap; }
-  .week-left b { font-size: 21px; }
-  .bar { display: flex; gap: 2px; height: 10px; margin: 8px 0; border-radius: 4px; overflow: hidden; background: var(--pink-bg); }
-  .bar i { display: block; height: 100%; }
-  .parts { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px; }
-  .parts dt { font-size: 11px; color: var(--text-sub); }
-  .parts dd { font-size: 14px; font-weight: 700; }
+  .week-budget { font-size: 12px; white-space: nowrap; }
+  .week-budget b { font-size: 21px; }
+  .parts { margin-top: 8px; border-top: 1px solid var(--pink-bg); padding: 8px 0; }
+  .parts div { display: flex; justify-content: space-between; padding: 2px 0; font-size: 13px; }
+  .parts dd { font-weight: 700; }
   .week-top { display: block; width: 100%; min-height: 36px; margin-bottom: -8px; }
   .more { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--text-dark); }
   .chev { transition: transform .2s; }
   .open .chev { transform: rotate(180deg); }
-  .items { margin-top: 10px; }
   .row { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--pink-bg); min-height: 44px; list-style: none; }
   .row-date { font-size: 12px; color: var(--text-sub); width: 36px; flex-shrink: 0; }
   .row-item { flex: 1; min-width: 0; overflow-wrap: anywhere; padding: 6px 0; }
@@ -97,7 +90,6 @@
   .tag-jo1     { background: #dde8ff; color: #3a50b4; }
   .tag-goraku  { background: #ffe0cc; color: #9a3c0a; }
   .tag-sonota  { background: #f9d0de; color: #a82a55; }
-  .note { font-size: 11px; color: var(--text-sub); margin-top: 6px; }
   .hint { font-size: 13px; line-height: 1.7; }
   .hint a { color: var(--text-dark); font-weight: 700; }
   #url { width: 100%; height: 44px; font-size: 16px; padding: 0 10px; margin: 12px 0; border: 1.5px solid var(--pink-border); border-radius: var(--radius); color: var(--text-body); }
@@ -141,11 +133,6 @@
     <p class="warn" id="warn" hidden></p>
     <div class="section-head">
       <h2>週ごとの予算</h2>
-      <div class="legend">
-        <span><i style="background:var(--bar-fixed)"></i>支払い・予定</span>
-        <span><i style="background:var(--bar-spent)"></i>使った</span>
-        <span><i style="background:var(--pink-border)"></i>残り</span>
-      </div>
     </div>
     <div id="weeks"></div>
   </div>
@@ -327,29 +314,26 @@ function render() {
 }
 function renderWeek(w) {
   const [budget, scheduled, spent, left] = [w.budget, w.scheduled, w.spent, w.left].map(num);
-  const scale = Math.max(budget, scheduled + spent, 1);
-  const seg = (v, color) => v > 0 ? `<i style="width:${v / scale * 100}%;background:${color}"></i>` : '';
   const range = w.from === w.to ? md(w.from) : `${md(w.from)}〜${md(w.to)}`;
-  const items = Array.isArray(w.items) ? w.items : null; // 窓口が前の版のときは内訳がない
-  const open = !!items && isOpen(w);
+  const items = Array.isArray(w.items) ? w.items : null; // 窓口が前の版のときは1件ずつの内訳がない
+  const fun = !!items && items.some(e => e.planned && e.category === '娯楽'); // 娯楽の予定は kakeibo と同じく「使った」に数える
+  const open = isOpen(w);
   return `<section class="card week ${w.now ? 'now' : ''} ${open ? 'open' : ''}">
     <div class="week-line">
       <h3 class="week-name">${num(w.no)}週目<span class="week-range num">${range}</span>${w.now ? '<span class="badge">今週</span>' : ''}</h3>
-      <span class="week-left num ${left < 0 ? 'minus' : ''}">${left < 0 ? 'オーバー' : w.past ? '余り' : '残り'} <b>${Math.abs(left).toLocaleString('ja-JP')}</b>円</span>
+      <span class="week-budget num">予算 <b>${budget.toLocaleString('ja-JP')}</b>円</span>
     </div>
-    <div class="bar" aria-hidden="true">${seg(scheduled, 'var(--bar-fixed)')}${seg(spent, 'var(--bar-spent)')}${left > 0 ? '<i style="flex:1;background:var(--pink-border)"></i>' : ''}</div>
-    <dl class="parts">
-      <div><dt>週の予算</dt><dd class="num">${yen(budget)}</dd></div>
-      <div><dt>支払い・予定</dt><dd class="num">${yen(scheduled)}</dd></div>
-      <div><dt>使った</dt><dd class="num">${yen(spent)}</dd></div>
+    <button class="week-top" data-week="${num(w.no)}" onclick="toggleWeek(${num(w.no)}, ${!open})" aria-expanded="${open}"><span class="more">${open ? '内訳を閉じる' : `内訳を見る${items ? `(${items.length}件)` : ''}`}<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></span></button>
+    ${open ? `<dl class="parts">
+      <div><dt>予定の合計</dt><dd class="num">${yen(scheduled)}</dd></div>
+      <div><dt>使った金額${fun ? '(娯楽の予定を含む)' : ''}</dt><dd class="num">${yen(spent)}</dd></div>
+      <div><dt>${left < 0 ? 'オーバー' : w.past ? '余り' : '残り'}${w.carriedOut && left ? '(残りの週へ振り分け済み)' : ''}</dt><dd class="num ${left < 0 ? 'minus' : ''}">${yen(Math.abs(left))}</dd></div>
     </dl>
-    ${w.carriedOut && left ? '<p class="note">過不足は残りの週へ振り分け済み</p>' : ''}
-    ${items ? `<button class="week-top" data-week="${num(w.no)}" onclick="toggleWeek(${num(w.no)}, ${!open})" aria-expanded="${open}"><span class="more">${open ? '内訳を閉じる' : `内訳を見る(${items.length}件)`}<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></span></button>` : ''}
-    ${open ? `<ul class="items">${items.map(renderItem).join('') || '<li class="empty">この週の登録はありません</li>'}</ul>` : ''}
+    ${items ? `<ul class="items">${items.map(renderItem).join('') || '<li class="empty">この週の登録はありません</li>'}</ul>` : ''}` : ''}
   </section>`;
 }
 function renderItem(e) {
-  const kind = e.planned ? (e.paid ? '支払い・予定(支払い済み)' : '支払い・予定') : '使った';
+  const kind = e.planned ? (e.paid ? '予定(支払い済み)' : '予定') : '使った';
   return `<li class="row"><span class="row-date num">${md(e.date)}</span>
     <span class="tag tag-${TAGS[e.category] || 'sonota'}">${esc(e.category)}</span>
     <span class="row-item">${esc(e.item || e.category)}<span class="row-kind">${kind}</span></span>
