@@ -50,8 +50,8 @@
   .from-left { animation: from-left .25s ease-out; }
   @media (prefers-reduced-motion: reduce) { .from-right, .from-left { animation: none; } .chev { transition: none !important; } }
   h1 { font-size: 24px; color: var(--text-dark); }
-  .range { font-size: 13px; }
-  .status { font-size: 12px; color: var(--text-sub); margin-top: 4px; min-height: 18px; }
+  .status { font-size: 12px; color: var(--text-sub); margin-top: 4px; }
+  .status:empty { display: none; }
   .status.bad { color: #b3261e; font-weight: 700; }
   .card { background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px; margin-bottom: 12px; }
   .totals dt { font-size: 12px; font-weight: 700; color: var(--text-dark); }
@@ -116,10 +116,7 @@
   <header>
     <div class="month-row">
       <button class="month-nav" id="prev" onclick="changeMonth(-1)" aria-label="前の月" disabled><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
-      <div>
-        <h1 id="month">家計簿ビュー</h1>
-        <div class="range num" id="range"></div>
-      </div>
+      <h1 id="month">家計簿ビュー</h1>
       <button class="month-nav" id="next" onclick="changeMonth(1)" aria-label="次の月" disabled><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></button>
     </div>
     <p class="status" id="status" role="status">読み込んでいます…</p>
@@ -265,9 +262,9 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const TAGS = { '食費': 'shokuhi', '交通費': 'kotsu', '貯金': 'chokin', 'NISA': 'nisa', 'JO1': 'jo1', '娯楽': 'goraku' };
 const num = v => Number(v) || 0;
 const yen = v => num(v).toLocaleString('ja-JP') + '円';
-function md(s, dow) {
-  const [y, m, d] = String(s).split('-').map(num);
-  return `${m}/${d}` + (dow ? `(${'日月火水木金土'[new Date(y, m - 1, d).getDay()]})` : '');
+function md(s) {
+  const [, m, d] = String(s).split('-').map(num);
+  return `${m}/${d}`;
 }
 function setYen(elId, v) {
   const el = document.getElementById(elId);
@@ -302,7 +299,6 @@ function render() {
   document.getElementById('old-gateway').hidden = Array.isArray(data.next);
   const [y, m] = String(cur.month).split('-').map(num);
   document.getElementById('month').textContent = `${y}年${m}月`;
-  document.getElementById('range').textContent = `${md(cur.from, true)}〜${md(cur.to, true)}`;
   setYen('balance', data.balance); // 口座残高は「いま」の額なので、どの月を見ていても今月分のものを出す
   setYen('spent', cur.spent);
   document.getElementById('spent-label').textContent = `${m}月分の支出の合計`;
@@ -356,11 +352,12 @@ document.addEventListener('touchend', e => {
 });
 document.addEventListener('touchcancel', () => { swipeFrom = null; });
 
+// ふだんは何も出さない。読めなかったときだけ、いつの内容かを知らせる
 function renderStatus() {
   const el = document.getElementById('status');
   const time = at ? new Date(at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }) : '';
   el.classList.toggle('bad', failed);
-  el.textContent = failed ? (at ? `更新できていません(${time} の内容)` : '読み込めませんでした。自動でやり直します') : at ? `自動で更新中・${time}` : '読み込んでいます…';
+  el.textContent = failed ? (at ? `更新できていません(${time} の内容)` : '読み込めませんでした。自動でやり直します') : at ? '' : '読み込んでいます…';
 }
 
 // ===== 下に引っぱって更新 =====
