@@ -5,6 +5,7 @@ kakeibo の閲覧専用アプリ。流れ: kakeibo → 同期先(kakeibo の `sy
 - `index.html` — 画面。1ファイル、ビルドなし。窓口を5秒ごとに読む。kakeibo と localStorage を共有するのでキーは `aykyosan_view` だけを使う
 - `gateway/Code.gs` — 利用者が自分の Apps Script に貼る。同期URLを知っているのはここだけ
 - `test/compare.js` — 窓口と kakeibo の計算の一致を確認
+- 一番上で下に引っぱると `updateApp()`。`cache: 'reload'` で古いHTMLを入れ替え、`#ID` を保って開き直す
 
 ## 決まりごと
 - **kakeibo の同期URLは読み書きできる。** 見る人の端末・共有リンク・エラー文・このリポジトリに出さない。閲覧用の窓口のURLもリポジトリに書かない

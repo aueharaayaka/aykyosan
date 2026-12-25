@@ -36,7 +36,11 @@
   :focus-visible { outline: 2px solid var(--pink-main); outline-offset: 1px; }
   .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .minus { color: #b3261e; }
-  html { overflow-x: hidden; }
+  html { overflow-x: hidden; overscroll-behavior-y: contain; } /* ブラウザ側の引っぱり更新と二重に動かさない */
+  .pull { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + var(--top-extra) + 8px); transform: translate(-50%, -80px); display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 22px; background: #fff; box-shadow: 0 2px 12px rgba(0,0,0,.18); font-size: 13px; font-weight: 700; color: var(--text-dark); white-space: nowrap; z-index: 30; pointer-events: none; visibility: hidden; }
+  .pull.show { visibility: visible; }
+  .pull.busy svg { animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
   header { text-align: center; margin-bottom: 12px; }
   .month-row { display: flex; align-items: center; justify-content: space-between; }
   .month-nav { width: 44px; height: 44px; color: var(--pink-main); display: flex; align-items: center; justify-content: center; }
@@ -148,6 +152,8 @@
     <button class="link-btn" onclick="leave()">別のURLにする</button>
   </div>
 </main>
+
+<div class="pull" id="pull" role="status"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6"/><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/></svg><span id="pull-text"></span></div>
 
 <script>
 // kakeibo と同じドメインで公開するので、localStorage のキーを混ぜない
@@ -370,6 +376,62 @@ function renderStatus() {
   el.textContent = failed ? (at ? `更新できていません(${time} の内容)` : '読み込めませんでした。自動でやり直します') : at ? `自動で更新中・${time}` : '読み込んでいます…';
 }
 
+// ===== 下に引っぱって更新 =====
+// ブラウザに残った古い画面を新しいものに入れ替えてから開き直す。接続先(#ID)はそのまま残す
+let updating = false;
+let pullFrom = null;
+let pulled = 0;
+let noticeTimer = null;
+const PULL_DISTANCE = 90;
+function showPull(text, shift, busy) {
+  clearTimeout(noticeTimer);
+  const el = document.getElementById('pull');
+  el.classList.add('show');
+  el.classList.toggle('busy', !!busy);
+  el.style.transform = `translate(-50%, ${shift}px)`;
+  document.getElementById('pull-text').textContent = text;
+}
+function resetPull() {
+  const el = document.getElementById('pull');
+  el.classList.remove('show', 'busy');
+  el.style.transform = '';
+}
+function notice(text) { showPull(text, 0); noticeTimer = setTimeout(resetPull, 2200); }
+async function updateApp() {
+  if (updating) return;
+  updating = true;
+  showPull('更新しています…', 0, true);
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 15000);
+  try {
+    const res = await fetch(location.pathname, { cache: 'reload', signal: ctl.signal });
+    if (!res.ok) throw new Error(res.status);
+    await res.text();
+    location.replace(`${location.pathname}?v=${Date.now()}${id ? '#' + id : ''}`);
+  } catch (e) { // 圏外で開き直すとエラー画面になって戻れないので、今の画面のままにする
+    updating = false;
+    notice('更新できませんでした。通信を確認してください');
+  } finally { clearTimeout(t); }
+}
+document.addEventListener('touchstart', e => {
+  pulled = 0;
+  pullFrom = !updating && e.touches.length === 1 && window.scrollY <= 0 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (!pullFrom) return;
+  const dx = Math.abs(e.touches[0].clientX - pullFrom.x);
+  pulled = e.touches[0].clientY - pullFrom.y;
+  if (e.touches.length > 1 || window.scrollY > 0 || pulled < -10 || (dx > 30 && dx > pulled)) { pullFrom = null; resetPull(); return; }
+  if (pulled < 15) { resetPull(); return; }
+  showPull(pulled >= PULL_DISTANCE ? '指を離すと更新' : '下に引っぱって更新', Math.min(pulled / PULL_DISTANCE, 1) * 80 - 80);
+}, { passive: true });
+document.addEventListener('touchend', () => {
+  if (!pullFrom) return;
+  pullFrom = null;
+  if (pulled >= PULL_DISTANCE) updateApp(); else if (pulled >= 15) resetPull();
+});
+document.addEventListener('touchcancel', () => { if (pullFrom) { pullFrom = null; resetPull(); } });
+
 document.addEventListener('visibilitychange', () => {
   if (!id) return;
   if (document.hidden) clearTimeout(timer); else poll();
@@ -380,6 +442,10 @@ window.addEventListener('hashchange', () => {
   if (next && next !== id) { data = null; at = 0; failed = false; start(next); }
 });
 
+if (new URLSearchParams(location.search).has('v')) { // 更新で開き直した直後。URLは元に戻す
+  history.replaceState(null, '', location.pathname + location.hash);
+  notice('最新版に更新しました');
+}
 let saved = null;
 try { saved = JSON.parse(localStorage.getItem(STORE_KEY)); } catch (e) { /* 読めなければ使わない */ }
 const first = parseId(location.hash) || (saved && saved.id) || '';
