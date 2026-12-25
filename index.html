@@ -96,8 +96,6 @@
   .primary { width: 100%; height: 44px; border-radius: 22px; background: var(--blue-dark); color: #fff; font-size: 14px; font-weight: 700; }
   .primary:disabled { opacity: .6; }
   .error { color: #b3261e; font-size: 13px; line-height: 1.6; margin-top: 10px; }
-  .foot { display: flex; justify-content: center; gap: 20px; }
-  .link-btn { font-size: 13px; font-weight: 700; color: var(--text-dark); text-decoration: underline; min-height: 44px; }
 </style>
 </head>
 <body>
@@ -105,8 +103,8 @@
 <main id="setup" hidden>
   <header><h1>家計簿ビュー</h1></header>
   <form class="card" onsubmit="connectView(event)">
-    <p class="hint">共有リンクを受け取った人は、そのリンクを開くだけで見られます。<br>はじめて準備する人は、<a href="https://github.com/aueharaayaka/aykyosan/blob/HEAD/gateway/README.md" target="_blank" rel="noopener">準備の手順</a>で作った閲覧用のURLを貼り付けてください。</p>
-    <input id="url" type="text" inputmode="url" placeholder="共有リンク または 閲覧用のURL" aria-label="共有リンクまたは閲覧用のURL" autocomplete="off" autocapitalize="off">
+    <p class="hint">家計簿の持ち主から受け取った共有リンクを開くか、下に貼り付けてください。</p>
+    <input id="url" type="text" inputmode="url" placeholder="共有リンク" aria-label="共有リンク" autocomplete="off" autocapitalize="off">
     <button class="primary" id="connect">見る</button>
     <p class="error" id="setup-error" role="alert"></p>
   </form>
@@ -132,10 +130,6 @@
       <h2>週ごとの予算</h2>
     </div>
     <div id="weeks"></div>
-  </div>
-  <div class="foot">
-    <button class="link-btn" id="share" onclick="share()">共有リンクを送る</button>
-    <button class="link-btn" onclick="leave()">別のURLにする</button>
   </div>
 </main>
 
@@ -216,7 +210,7 @@ async function connectView(ev) {
   const btn = document.getElementById('connect');
   const target = parseId(document.getElementById('url').value);
   error.textContent = '';
-  if (!target) { error.textContent = '「/exec」で終わるURLか、共有リンクを貼り付けてください。'; return; }
+  if (!target) { error.textContent = '共有リンクを貼り付けてください。'; return; }
   btn.disabled = true;
   btn.textContent = '確認しています…';
   try {
@@ -225,35 +219,13 @@ async function connectView(ev) {
     start(target, d);
   } catch (e) {
     error.textContent = {
-      'sync-url': 'これは kakeibo の同期URLです。家計簿を書き換えられるURLなので、ここでは使えません。準備の手順で作った閲覧用のURLを貼り付けてください。',
+      'sync-url': 'これは kakeibo の同期URLです。家計簿を書き換えられるURLなので、ここでは使えません。共有リンクを貼り付けてください。',
       'gateway': '閲覧用の窓口から kakeibo のデータを読めませんでした。Code.gs に貼った同期URLを確認してください。'
     }[e.message] || '読み込めませんでした。URLと、デプロイの「アクセスできるユーザー」が「全員」かを確認してください。';
   } finally {
     btn.disabled = false;
     btn.textContent = '見る';
   }
-}
-
-function leave() {
-  if (!confirm('この端末での表示をやめて、別のURLを入れますか？家計簿のデータは消えません。')) return;
-  run++;
-  clearTimeout(timer);
-  id = ''; data = null; at = 0; viewMonth = '';
-  localStorage.removeItem(STORE_KEY);
-  history.replaceState(null, '', location.pathname);
-  document.getElementById('view').hidden = true;
-  document.getElementById('setup').hidden = false;
-}
-
-async function share() {
-  const url = `${location.origin}${location.pathname}#${id}`;
-  if (navigator.share) { try { await navigator.share({ title: '家計簿ビュー', url }); } catch (e) { /* 送るのをやめたとき */ } return; }
-  try {
-    await navigator.clipboard.writeText(url);
-    const b = document.getElementById('share');
-    b.textContent = 'コピーしました';
-    setTimeout(() => { b.textContent = '共有リンクを送る'; }, 2000);
-  } catch (e) { prompt('このリンクをコピーしてください', url); }
 }
 
 // ===== 表示 =====
