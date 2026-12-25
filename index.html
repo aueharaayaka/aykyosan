@@ -36,7 +36,16 @@
   :focus-visible { outline: 2px solid var(--pink-main); outline-offset: 1px; }
   .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .minus { color: #b3261e; }
+  html { overflow-x: hidden; }
   header { text-align: center; margin-bottom: 12px; }
+  .month-row { display: flex; align-items: center; justify-content: space-between; }
+  .month-nav { width: 44px; height: 44px; color: var(--pink-main); display: flex; align-items: center; justify-content: center; }
+  .month-nav:disabled { visibility: hidden; }
+  @keyframes from-right { from { opacity: 0; transform: translateX(40px); } }
+  @keyframes from-left { from { opacity: 0; transform: translateX(-40px); } }
+  .from-right { animation: from-right .25s ease-out; }
+  .from-left { animation: from-left .25s ease-out; }
+  @media (prefers-reduced-motion: reduce) { .from-right, .from-left { animation: none; } .chev { transition: none !important; } }
   h1 { font-size: 24px; color: var(--text-dark); }
   .range { font-size: 13px; }
   .status { font-size: 12px; color: var(--text-sub); margin-top: 4px; min-height: 18px; }
@@ -64,6 +73,25 @@
   .parts { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px; }
   .parts dt { font-size: 11px; color: var(--text-sub); }
   .parts dd { font-size: 14px; font-weight: 700; }
+  .week-top { display: block; width: 100%; min-height: 36px; margin-bottom: -8px; }
+  .more { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--text-dark); }
+  .chev { transition: transform .2s; }
+  .open .chev { transform: rotate(180deg); }
+  .items { margin-top: 10px; }
+  .row { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--pink-bg); min-height: 44px; list-style: none; }
+  .row-date { font-size: 12px; color: var(--text-sub); width: 36px; flex-shrink: 0; }
+  .row-item { flex: 1; min-width: 0; overflow-wrap: anywhere; padding: 6px 0; }
+  .row-kind { display: block; font-size: 11px; color: var(--text-sub); }
+  .row-amount { font-weight: 700; }
+  .empty { list-style: none; border-top: 1px solid var(--pink-bg); padding: 12px 0 0; text-align: center; font-size: 13px; color: var(--text-sub); }
+  .tag { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 20px; white-space: nowrap; flex-shrink: 0; }
+  .tag-shokuhi { background: #fde8b0; color: #7d4e00; }
+  .tag-kotsu   { background: #cce8ff; color: #1f5a99; }
+  .tag-chokin  { background: #f0e0ff; color: #6b3bb5; }
+  .tag-nisa    { background: #d8f5e8; color: #1a6a42; }
+  .tag-jo1     { background: #dde8ff; color: #3a50b4; }
+  .tag-goraku  { background: #ffe0cc; color: #9a3c0a; }
+  .tag-sonota  { background: #f9d0de; color: #a82a55; }
   .note { font-size: 11px; color: var(--text-sub); margin-top: 6px; }
   .hint { font-size: 13px; line-height: 1.7; }
   .hint a { color: var(--text-dark); font-weight: 700; }
@@ -89,13 +117,19 @@
 
 <main id="view" hidden>
   <header>
-    <h1 id="month">家計簿ビュー</h1>
-    <div class="range num" id="range"></div>
+    <div class="month-row">
+      <button class="month-nav" id="prev" onclick="changeMonth(-1)" aria-label="前の月" disabled><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
+      <div>
+        <h1 id="month">家計簿ビュー</h1>
+        <div class="range num" id="range"></div>
+      </div>
+      <button class="month-nav" id="next" onclick="changeMonth(1)" aria-label="次の月" disabled><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></button>
+    </div>
     <p class="status" id="status" role="status">読み込んでいます…</p>
   </header>
   <div id="content" hidden>
     <dl class="card totals">
-      <div><dt>口座残高</dt><dd class="num" id="balance"></dd></div>
+      <div><dt>いまの口座残高</dt><dd class="num" id="balance"></dd></div>
       <div><dt id="spent-label"></dt><dd class="num" id="spent"></dd></div>
     </dl>
     <p class="warn" id="warn" hidden></p>
@@ -124,6 +158,8 @@ let id = '';
 let data = null;
 let at = 0;       // 最後に読めた時刻
 let failed = false;
+let viewMonth = '';   // 見ている月。空なら今月
+const openWeeks = {}; // 内訳の開閉(手で変えたものだけ)
 let timer = null;
 let run = 0;      // 接続先を変えたあとに、前の応答を反映しないための番号
 
@@ -156,9 +192,10 @@ async function poll() {
   try {
     const d = await load(id);
     if (mine !== run) return;
+    const changed = JSON.stringify(d) !== JSON.stringify(data);
     data = d; at = Date.now(); failed = false;
     save();
-    render();
+    if (changed) render();
   } catch (e) {
     if (mine !== run) return;
     failed = true;
@@ -209,7 +246,7 @@ function leave() {
   if (!confirm('この端末での表示をやめて、別のURLを入れますか？家計簿のデータは消えません。')) return;
   run++;
   clearTimeout(timer);
-  id = ''; data = null; at = 0;
+  id = ''; data = null; at = 0; viewMonth = '';
   localStorage.removeItem(STORE_KEY);
   history.replaceState(null, '', location.pathname);
   document.getElementById('view').hidden = true;
@@ -228,7 +265,9 @@ async function share() {
 }
 
 // ===== 表示 =====
-// リンクは誰でも作れるので、受け取った値は数値と日付としてだけ使い、文字のまま innerHTML に入れない
+// リンクは誰でも作れるので、受け取った値は数値と日付に直すか、esc() を通してから innerHTML に入れる
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const TAGS = { '食費': 'shokuhi', '交通費': 'kotsu', '貯金': 'chokin', 'NISA': 'nisa', 'JO1': 'jo1', '娯楽': 'goraku' };
 const num = v => Number(v) || 0;
 const yen = v => num(v).toLocaleString('ja-JP') + '円';
 function md(s, dow) {
@@ -240,17 +279,41 @@ function setYen(elId, v) {
   el.textContent = yen(v);
   el.classList.toggle('minus', num(v) < 0);
 }
+// 今月から再来月まで。窓口が前の版のときは今月だけになる
+function months() { return [data, ...(Array.isArray(data.next) ? data.next : [])]; }
+function monthIndex() { return Math.max(0, months().findIndex(x => x.month === viewMonth)); }
+function changeMonth(delta) {
+  if (!data) return;
+  const to = months()[monthIndex() + delta];
+  if (!to) return;
+  viewMonth = to.month;
+  render();
+  const el = document.getElementById('content');
+  el.classList.remove('from-right', 'from-left');
+  void el.offsetWidth; // 続けて動かしてもアニメーションをやり直す
+  el.classList.add(delta > 0 ? 'from-right' : 'from-left');
+}
+function isOpen(w) { const k = `${shown().month}/${w.no}`; return k in openWeeks ? openWeeks[k] : !!w.now; }
+function shown() { return months()[monthIndex()]; }
+function toggleWeek(no, open) {
+  openWeeks[`${shown().month}/${no}`] = open;
+  render();
+  document.querySelector(`[data-week="${no}"]`).focus({ preventScroll: true });
+}
 function render() {
-  const [y, m] = String(data.month).split('-').map(num);
+  const cur = shown();
+  document.getElementById('prev').disabled = monthIndex() === 0;
+  document.getElementById('next').disabled = monthIndex() === months().length - 1;
+  const [y, m] = String(cur.month).split('-').map(num);
   document.getElementById('month').textContent = `${y}年${m}月`;
-  document.getElementById('range').textContent = `${md(data.from, true)}〜${md(data.to, true)}`;
-  setYen('balance', data.balance);
-  setYen('spent', data.spent);
+  document.getElementById('range').textContent = `${md(cur.from, true)}〜${md(cur.to, true)}`;
+  setYen('balance', data.balance); // 口座残高は「いま」の額なので、どの月を見ていても今月分のものを出す
+  setYen('spent', cur.spent);
   document.getElementById('spent-label').textContent = `${m}月分の支出の合計`;
   const warn = document.getElementById('warn');
-  warn.textContent = data.noIncome ? '収入がまだ入力されていないので、週の予算は正しく出ていません。' : num(data.shortage) > 0 ? `収入が${yen(data.shortage)}足りません。` : '';
+  warn.textContent = cur.noIncome ? '収入がまだ入力されていないので、週の予算は正しく出ていません。' : num(cur.shortage) > 0 ? `収入が${yen(cur.shortage)}足りません。` : '';
   warn.hidden = !warn.textContent;
-  document.getElementById('weeks').innerHTML = data.weeks.map(renderWeek).join('');
+  document.getElementById('weeks').innerHTML = cur.weeks.map(renderWeek).join('');
   document.getElementById('content').hidden = false;
 }
 function renderWeek(w) {
@@ -258,7 +321,9 @@ function renderWeek(w) {
   const scale = Math.max(budget, scheduled + spent, 1);
   const seg = (v, color) => v > 0 ? `<i style="width:${v / scale * 100}%;background:${color}"></i>` : '';
   const range = w.from === w.to ? md(w.from) : `${md(w.from)}〜${md(w.to)}`;
-  return `<section class="card week ${w.now ? 'now' : ''}">
+  const items = Array.isArray(w.items) ? w.items : null; // 窓口が前の版のときは内訳がない
+  const open = !!items && isOpen(w);
+  return `<section class="card week ${w.now ? 'now' : ''} ${open ? 'open' : ''}">
     <div class="week-line">
       <h3 class="week-name">${num(w.no)}週目<span class="week-range num">${range}</span>${w.now ? '<span class="badge">今週</span>' : ''}</h3>
       <span class="week-left num ${left < 0 ? 'minus' : ''}">${left < 0 ? 'オーバー' : w.past ? '余り' : '残り'} <b>${Math.abs(left).toLocaleString('ja-JP')}</b>円</span>
@@ -270,8 +335,34 @@ function renderWeek(w) {
       <div><dt>使った</dt><dd class="num">${yen(spent)}</dd></div>
     </dl>
     ${w.carriedOut && left ? '<p class="note">過不足は残りの週へ振り分け済み</p>' : ''}
+    ${items ? `<button class="week-top" data-week="${num(w.no)}" onclick="toggleWeek(${num(w.no)}, ${!open})" aria-expanded="${open}"><span class="more">${open ? '内訳を閉じる' : `内訳を見る(${items.length}件)`}<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></span></button>` : ''}
+    ${open ? `<ul class="items">${items.map(renderItem).join('') || '<li class="empty">この週の登録はありません</li>'}</ul>` : ''}
   </section>`;
 }
+function renderItem(e) {
+  const kind = e.planned ? (e.paid ? '支払い・予定(支払い済み)' : '支払い・予定') : '使った';
+  return `<li class="row"><span class="row-date num">${md(e.date)}</span>
+    <span class="tag tag-${TAGS[e.category] || 'sonota'}">${esc(e.category)}</span>
+    <span class="row-item">${esc(e.item || e.category)}<span class="row-kind">${kind}</span></span>
+    <span class="row-amount num">${yen(e.amount)}</span></li>`;
+}
+
+// 左へ払うと次の月、右へ払うと前の月。画面の端はブラウザの「戻る」と重なるので使わない
+let swipeFrom = null;
+document.addEventListener('touchstart', e => {
+  const t = e.touches[0];
+  const edge = t.clientX < 24 || t.clientX > window.innerWidth - 24;
+  swipeFrom = e.touches.length === 1 && !edge && !document.getElementById('view').hidden ? { x: t.clientX, y: t.clientY } : null;
+}, { passive: true });
+document.addEventListener('touchend', e => {
+  if (!swipeFrom) return;
+  const dx = e.changedTouches[0].clientX - swipeFrom.x;
+  const dy = e.changedTouches[0].clientY - swipeFrom.y;
+  swipeFrom = null;
+  if (Math.abs(dx) >= 60 && Math.abs(dx) >= Math.abs(dy) * 2) changeMonth(dx < 0 ? 1 : -1);
+});
+document.addEventListener('touchcancel', () => { swipeFrom = null; });
+
 function renderStatus() {
   const el = document.getElementById('status');
   const time = at ? new Date(at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }) : '';

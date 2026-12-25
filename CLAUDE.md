@@ -8,6 +8,7 @@ kakeibo の閲覧専用アプリ。流れ: kakeibo → 同期先(kakeibo の `sy
 
 ## 決まりごと
 - **kakeibo の同期URLは読み書きできる。** 見る人の端末・共有リンク・エラー文・このリポジトリに出さない。閲覧用の窓口のURLもリポジトリに書かない
-- 見る人に返す項目は `summarize()` で決める。品目・用途・収入の額は返さない
+- 見る人に返す項目は `summarize()` で決める。支出・予定支出の品目と用途は返す(2026年12月に利用者が希望)。収入の額と品目は返さない
 - `Code.gs` の後半は kakeibo の計算の写し。kakeibo 側の計算を変えたら写し直し、`node test/compare.js <kakeiboのindex.html>` を通し、利用者に Apps Script の更新も頼む
-- 「口座残高」は kakeibo の `onHand`(残金)、「支出の合計」は `spent + paidTotal`
+- 表示は今月分〜再来月分。今月分は応答のいちばん上、残りは `next[]`。窓口は利用者が手で更新するので、画面は前の版の応答(`next` や `items` なし)でも動くようにする
+- 「口座残高」は今月分の kakeibo の `onHand`(残金)。どの月でも同じ額を出す、「支出の合計」は `spent + paidTotal`

@@ -1,5 +1,5 @@
 // 家計簿ビューの閲覧専用の窓口(Google Apps Script)。使い方は README.md
-// kakeibo の同期先からデータを読み、週ごとの予算・支出の合計・口座残高だけを返す。書き込みはできない。
+// kakeibo の同期先からデータを読み、今月から再来月までの週ごとの予算と内訳・支出の合計・口座残高だけを返す。書き込みはできない。
 
 // ▼ kakeibo の「設定」→「自動同期」→「URLをコピー」でコピーしたURLを、'' の間に貼り付ける
 const SYNC_URL = '';
@@ -13,7 +13,7 @@ function doGet() {
   if (!text) {
     try {
       text = JSON.stringify(summarize(readState(), Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd')));
-      cache.put('view', text, CACHE_SECONDS);
+      try { cache.put('view', text, CACHE_SECONDS); } catch (e) { /* 100KBを超えると置けない。毎回読みに行けばよい */ }
     } catch (e) {
       // 例外の文章には同期URLが入ることがあるので、見る人には返さない(詳しくは「実行数」で見られる)
       console.error(e);
@@ -32,21 +32,30 @@ function readState() {
   return loaded;
 }
 
-// 見る人に渡すのはここで返す項目だけ。品目・用途・収入の額は入れない
+// 見る人に渡すのはここで返す項目だけ。収入の額と品目は入れない
+// 今月分をいちばん上に、来月分・再来月分を next に入れる(前の版の画面でも今月分は読める)
 function summarize(loaded, today) {
   state = loaded;
   const key = periodKeyFor(today);
+  const months = [key, nextKey(key), nextKey(nextKey(key))].map(k => summarizeMonth(k, today));
+  return Object.assign({ app: VIEW_APP, ok: true, next: months.slice(1) }, months[0]);
+}
+
+function summarizeMonth(key, today) {
   const period = openPeriod(key);
   const b = computeMonth(key, toDate(today));
+  const row = (e, planned) => ({ date: e.date, category: e.category, item: e.item || '', amount: e.amount, planned: planned, paid: planned && e.paid });
   return {
-    app: VIEW_APP, ok: true, month: key, from: period.from, to: period.to,
+    month: key, from: period.from, to: period.to,
     balance: b.onHand,
     spent: b.spent + b.paidTotal,
     noIncome: !b.income,
     shortage: b.shortage,
     weeks: b.weeks.map(w => ({
       no: w.no, from: w.from, to: w.to, now: w.now, past: w.past, carriedOut: w.carriedOut,
-      budget: w.budget, scheduled: w.scheduledTotal, spent: w.spent + w.funTotal, left: w.left
+      budget: w.budget, scheduled: w.scheduledTotal, spent: w.spent + w.funTotal, left: w.left,
+      items: [...w.scheduled.map(e => row(e, true)), ...w.fun.map(e => row(e, true)), ...w.expenses.map(e => row(e, false))]
+        .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0)
     }))
   };
 }
