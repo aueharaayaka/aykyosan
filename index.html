@@ -8,9 +8,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="家計簿ビュー">
-<meta name="theme-color" content="#fff0e0">
-<link rel="apple-touch-icon" href="icon.png?v=2">
-<link rel="icon" href="icon.png?v=2">
+<meta name="theme-color" content="#eeeff1">
+<link rel="apple-touch-icon" href="icon.png?v=3">
+<link rel="icon" href="icon.png?v=3">
 <title>家計簿ビュー</title>
 <script>if (navigator.standalone) document.documentElement.classList.add('standalone');</script>
 <style>
@@ -18,27 +18,27 @@
   @font-face { font-family: 'LINESeedJP'; src: url('fonts/LINESeedJP-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
   :root {
     color-scheme: light;
-    --orange-bg: #fff0e0; --orange-light: #fff8f0; --orange-main: #ff7a0f; --orange-dark: #e85d04; --orange-border: #f8cfa6;
-    --text-dark: #e05200; --text-body: #57504a; --text-sub: #7a6e64;
-    --shadow: 0 2px 8px rgba(226,120,30,0.16); --radius: 8px; --top-extra: 0px;
+    --gray-bg: #eeeff1; --gray-light: #f7f7f8; --gray-main: #4a4d52; --gray-dark: #26282b; --gray-border: #c9ccd1;
+    --text-dark: #1c1d1f; --text-body: #3a3c40; --text-sub: #686b71;
+    --shadow: 0 2px 8px rgba(0,0,0,0.10); --radius: 8px; --top-extra: 0px;
   }
   .standalone { --top-extra: 14px; } /* iPhoneのホーム画面アプリでは safe-area が 0 で届くことがある */
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   [hidden] { display: none !important; }
   body {
-    font-family: 'LINESeedJP', sans-serif; background: var(--orange-bg); color: var(--text-body);
+    font-family: 'LINESeedJP', sans-serif; background: var(--gray-bg); color: var(--text-body);
     max-width: 430px; margin: 0 auto; font-size: 14px;
     padding: calc(env(safe-area-inset-top, 0px) + var(--top-extra) + 16px) 14px calc(env(safe-area-inset-bottom, 0px) + 24px);
   }
   button, input { font-family: inherit; }
   button { cursor: pointer; background: none; border: none; }
-  :focus-visible { outline: 2px solid var(--orange-main); outline-offset: 1px; }
+  :focus-visible { outline: 2px solid var(--gray-main); outline-offset: 1px; }
   .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .minus { color: #b3261e; }
   html { overflow-x: hidden; }
   header { text-align: center; margin-bottom: 12px; }
   .month-row { display: flex; align-items: center; justify-content: space-between; }
-  .month-nav { width: 44px; height: 44px; color: var(--orange-main); display: flex; align-items: center; justify-content: center; }
+  .month-nav { width: 44px; height: 44px; color: var(--gray-main); display: flex; align-items: center; justify-content: center; }
   .month-nav:disabled { visibility: hidden; }
   @keyframes from-right { from { opacity: 0; transform: translateX(40px); } }
   @keyframes from-left { from { opacity: 0; transform: translateX(-40px); } }
@@ -53,31 +53,31 @@
   .totals dt { font-size: 12px; font-weight: 700; color: var(--text-dark); }
   .totals dd { font-weight: 700; font-size: 20px; }
   .totals div:first-child dd { font-size: 34px; line-height: 1.3; }
-  .totals div + div { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid var(--orange-bg); margin-top: 10px; padding-top: 10px; }
+  .totals div + div { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid var(--gray-bg); margin-top: 10px; padding-top: 10px; }
   .warn { margin-bottom: 12px; padding: 8px 12px; border-radius: var(--radius); background: #fff4c2; color: #6b4a00; font-size: 13px; line-height: 1.6; }
   .warn a { color: inherit; font-weight: 700; }
   .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 2px 8px; }
   h2 { font-size: 16px; color: var(--text-dark); white-space: nowrap; }
-  .week.now { box-shadow: 0 0 0 2px var(--orange-main), var(--shadow); }
+  .week.now { box-shadow: 0 0 0 2px var(--gray-main), var(--shadow); }
   .week-line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .week-name { font-size: 15px; font-weight: 700; color: var(--text-dark); white-space: nowrap; }
   .week-range { font-size: 12px; font-weight: 400; color: var(--text-sub); margin-left: 4px; }
-  .badge { font-size: 11px; background: var(--orange-dark); color: #fff; border-radius: 10px; padding: 2px 8px; margin-left: 4px; }
+  .badge { font-size: 11px; background: var(--gray-dark); color: #fff; border-radius: 10px; padding: 2px 8px; margin-left: 4px; }
   .week-budget { font-size: 12px; white-space: nowrap; }
   .week-budget b { font-size: 21px; }
-  .parts { margin-top: 8px; border-top: 1px solid var(--orange-bg); padding: 8px 0; }
+  .parts { margin-top: 8px; border-top: 1px solid var(--gray-bg); padding: 8px 0; }
   .parts div { display: flex; justify-content: space-between; padding: 2px 0; font-size: 13px; }
   .parts dd { font-weight: 700; }
   .week-top { display: block; width: 100%; min-height: 36px; margin-bottom: -8px; }
   .more { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--text-dark); }
   .chev { transition: transform .2s; }
   .open .chev { transform: rotate(180deg); }
-  .row { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--orange-bg); min-height: 44px; list-style: none; }
+  .row { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--gray-bg); min-height: 44px; list-style: none; }
   .row-date { font-size: 12px; color: var(--text-sub); width: 36px; flex-shrink: 0; }
   .row-item { flex: 1; min-width: 0; overflow-wrap: anywhere; padding: 6px 0; }
   .row-kind { display: block; font-size: 11px; color: var(--text-sub); }
   .row-amount { font-weight: 700; }
-  .empty { list-style: none; border-top: 1px solid var(--orange-bg); padding: 12px 0 0; text-align: center; font-size: 13px; color: var(--text-sub); }
+  .empty { list-style: none; border-top: 1px solid var(--gray-bg); padding: 12px 0 0; text-align: center; font-size: 13px; color: var(--text-sub); }
   .tag { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 20px; white-space: nowrap; flex-shrink: 0; }
   .tag-shokuhi { background: #fde8b0; color: #7d4e00; }
   .tag-kotsu   { background: #cce8ff; color: #1f5a99; }
@@ -85,11 +85,11 @@
   .tag-nisa    { background: #d8f5e8; color: #1a6a42; }
   .tag-jo1     { background: #dde8ff; color: #3a50b4; }
   .tag-goraku  { background: #ffe0cc; color: #9a3c0a; }
-  .tag-sonota  { background: #ece7e2; color: #5f5349; }
+  .tag-sonota  { background: #e4e5e8; color: #4b4e54; }
   .hint { font-size: 13px; line-height: 1.7; }
   .hint a { color: var(--text-dark); font-weight: 700; }
-  #url { width: 100%; height: 44px; font-size: 16px; padding: 0 10px; margin: 12px 0; border: 1.5px solid var(--orange-border); border-radius: var(--radius); color: var(--text-body); }
-  .primary { width: 100%; height: 44px; border-radius: 22px; background: var(--orange-dark); color: #fff; font-size: 14px; font-weight: 700; }
+  #url { width: 100%; height: 44px; font-size: 16px; padding: 0 10px; margin: 12px 0; border: 1.5px solid var(--gray-border); border-radius: var(--radius); color: var(--text-body); }
+  .primary { width: 100%; height: 44px; border-radius: 22px; background: var(--gray-dark); color: #fff; font-size: 14px; font-weight: 700; }
   .primary:disabled { opacity: .6; }
   .error { color: #b3261e; font-size: 13px; line-height: 1.6; margin-top: 10px; }
 </style>
