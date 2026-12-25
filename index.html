@@ -60,6 +60,7 @@
   .totals div:first-child dd { font-size: 34px; line-height: 1.3; }
   .totals div + div { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid var(--pink-bg); margin-top: 10px; padding-top: 10px; }
   .warn { margin-bottom: 12px; padding: 8px 12px; border-radius: var(--radius); background: #fff4c2; color: #6b4a00; font-size: 13px; line-height: 1.6; }
+  .warn a { color: inherit; font-weight: 700; }
   .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 2px 8px; }
   h2 { font-size: 16px; color: var(--text-dark); white-space: nowrap; }
   .legend { display: flex; gap: 10px; font-size: 11px; }
@@ -136,6 +137,7 @@
       <div><dt>いまの口座残高</dt><dd class="num" id="balance"></dd></div>
       <div><dt id="spent-label"></dt><dd class="num" id="spent"></dd></div>
     </dl>
+    <p class="warn" id="old-gateway" hidden>窓口(Apps Script)が古い版のままなので、今月分だけを表示しています。来月以降と内訳を出すには、家計簿の持ち主が<a href="https://github.com/aueharaayaka/aykyosan/blob/HEAD/gateway/README.md#update" target="_blank" rel="noopener">窓口の更新</a>をしてください。</p>
     <p class="warn" id="warn" hidden></p>
     <div class="section-head">
       <h2>週ごとの予算</h2>
@@ -310,6 +312,7 @@ function render() {
   const cur = shown();
   document.getElementById('prev').disabled = monthIndex() === 0;
   document.getElementById('next').disabled = monthIndex() === months().length - 1;
+  document.getElementById('old-gateway').hidden = Array.isArray(data.next);
   const [y, m] = String(cur.month).split('-').map(num);
   document.getElementById('month').textContent = `${y}年${m}月`;
   document.getElementById('range').textContent = `${md(cur.from, true)}〜${md(cur.to, true)}`;
