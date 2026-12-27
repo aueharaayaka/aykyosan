@@ -261,10 +261,18 @@ function computeMonth(key, now) {
     pool -= weeks.filter(w => w.past).reduce((s, w) => s + w.spent + w.funTotal, 0);
     splitByDays(Math.max(pool, 0), rest).forEach((c, i) => { rest[i].carry = c - rest[i].share; });
   }
+  // 今週がオーバーしたら、週の終わりを待たずに先の週から引く(待つと、先の週の予算が手持ちを超えて見える)。余りは週が終わるまで動かさない
+  const later = weeks.filter(w => w.from > today);
+  const over = weeks.find(w => w.now && w.share + w.carry < w.spent + w.funTotal);
+  const cutLater = state.settings.carry && !!over && later.length > 0;
+  if (cutLater) {
+    pool -= over.spent + over.funTotal;
+    splitByDays(Math.max(pool, 0), later).forEach((c, i) => { later[i].carry = c - later[i].share; });
+  }
   weeks.forEach(w => {
     w.budget = w.scheduledTotal + w.share + w.carry;
     w.left = w.share + w.carry - w.spent - w.funTotal;
-    w.carriedOut = carried && w.past;
+    w.carriedOut = (carried && w.past) || (cutLater && w === over);
   });
 
   const spent = sum(expenses);
