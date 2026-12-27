@@ -17,11 +17,11 @@ const SECRET = '秘密の収入', keys = ['2026-10', '2026-11', '2026-12', '2027
 let shortages = 0, carries = 0;
 const RUNS = 3000;
 for (let i = 0; i < RUNS; i++) {
-  const list = (n, cats) => Array.from({ length: rnd(n) }, (_, j) => ({ id: `e${i}_${j}_${rnd(1e6)}`, day: 1 + rnd(28), category: pick(cats), item: '品目', amount: rnd(30000) - 500 }));
+  const list = (n, cats) => Array.from({ length: rnd(n) }, (_, j) => ({ id: `e${i}_${j}_${rnd(1e6)}`, day: 1 + rnd(28), category: pick(cats), item: '品目', amount: rnd(30000) - 500, ...(rnd(2) ? { src: 'wallet' } : {}) }));
   const data = {};
   keys.forEach(k => {
     const planned = list(5, ['その他', '娯楽']);
-    data[k] = { income: rnd(4) ? rnd(300000) : 0, expenses: list(15, ['食費']), planned, incomes: list(3, ['収入']).map(e => ({ ...e, item: SECRET })), overrides: {}, paid: {} };
+    data[k] = { income: rnd(4) ? rnd(300000) : 0, expenses: list(15, ['食費']), planned, incomes: list(3, ['収入']).map(e => ({ ...e, item: SECRET })), moves: list(3, ['引き出し']).map(e => ({ ...e, dir: pick(['out', 'in']) })), overrides: {}, paid: {} };
     ['d0', 'd1', ...planned.map(e => e.id)].forEach(id => { if (rnd(2)) data[k].paid[id] = true; });
     if (!rnd(5)) data[k].overrides.d0 = rnd(2) ? { deleted: true } : { day: 5, category: 'その他', item: '品目', amount: 777 };
   });

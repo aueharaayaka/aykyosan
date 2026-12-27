@@ -67,8 +67,9 @@ function emptyState() {
   return {
     schema: 1,
     settings: { weekMode: 'four', carry: true, defaults: [] }, // defaults: [{id, day, category, item, amount, since, until?}]
-    data: {} // 'YYYY-MM' => { income, cert, expenses:[], planned:[], incomes:[], overrides:{}, paid:{} }
+    data: {} // 'YYYY-MM' => { income, cert, expenses:[], planned:[], incomes:[], moves:[], overrides:{}, paid:{} }
     // income と cert(認定日)は「◯月分」のもの。支出・予定・上書き・支払い済みは、日付の暦月に入れる
+    // expenses・planned・incomes の src が 'wallet' なら財布、それ以外は口座。moves は口座と財布の間の移動(dir: 'out'=引き出し, 'in'=預け入れ)
   };
 }
 function normalizeState(s) {
@@ -85,7 +86,7 @@ function sum(list) { return list.reduce((s, e) => s + e.amount, 0); }
 function monthData(key) {
   const d = state.data[key] || (state.data[key] = {});
   if (!d.income) d.income = 0;
-  ['expenses', 'planned', 'incomes'].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; });
+  ['expenses', 'planned', 'incomes', 'moves'].forEach(k => { if (!Array.isArray(d[k])) d[k] = []; });
   ['overrides', 'paid'].forEach(k => { if (!d[k]) d[k] = {}; });
   return d;
 }
@@ -203,13 +204,27 @@ function scheduledFor(key) {
   return [...defaults, ...entriesIn(p, 'planned').map(e => ({ ...e, type: 'planned' }))]
     .map(e => ({ ...e, paid: !!monthData(e.bucket).paid[e.id] }));
 }
+// 財布の中身。月が変わっても引き継ぐので、記録の最初から period の終わりまでを足し引きする
+function walletAt(to, today) {
+  const isWallet = e => e.src === 'wallet';
+  return Object.keys(state.data).filter(k => k <= to.slice(0, 7)).reduce((total, k) => {
+    const d = monthData(k);
+    const pick = (list, limit) => list.filter(e => dateOf(k, e.day) <= limit);
+    const past = to < today ? to : today; // 先の日付の収入と移動は、その日が来るまで入れない
+    return total + sum(pick(d.incomes, past).filter(isWallet)) + movedToWallet(pick(d.moves, past))
+      - sum(pick(d.expenses, to).filter(isWallet)) - sum(pick(d.planned, to).filter(e => isWallet(e) && d.paid[e.id]));
+  }, 0);
+}
+function movedToWallet(moves) { return moves.reduce((s, e) => s + (e.dir === 'in' ? -e.amount : e.amount), 0); }
 function computeMonth(key, now) {
   const period = openPeriod(key);
   const incomes = entriesIn(period, 'incomes');
   const added = sum(incomes); // 「収入」で登録した分は、欄に入れた今月の収入に足す
   const income = monthData(key).income + added;
   const expenses = entriesIn(period, 'expenses');
+  const moves = entriesIn(period, 'moves'); // 口座と財布の間で移すだけなので、予算と支出には関係しない
   const all = scheduledFor(key);
+  const isWallet = e => e.src === 'wallet';
   const isFun = e => e.type === 'planned' && e.category === FUN;
   const scheduled = all.filter(e => !isFun(e));
   const fun = all.filter(isFun);
@@ -227,6 +242,7 @@ function computeMonth(key, now) {
     w.scheduled = inWeek(scheduled, w);
     w.expenses = inWeek(expenses, w);
     w.incomes = inWeek(incomes, w);
+    w.moves = inWeek(moves, w);
     w.scheduledTotal = sum(w.scheduled);
     w.fun = inWeek(fun, w);
     w.funTotal = sum(w.fun);
@@ -259,7 +275,9 @@ function computeMonth(key, now) {
     left: living - spent - sum(fun),
     shortage: Math.max(-pool, 0),
     paidTotal,
-    // いまの口座残高と合う額。まだ入っていない先の日付の収入は足さない
-    onHand: income - sum(incomes.filter(e => e.date > today)) - spent - paidTotal
+    // いまの口座残高と合う額。財布の分は除く。まだ来ていない先の日付の収入と移動は入れない
+    onHand: monthData(key).income + sum(incomes.filter(e => e.date <= today && !isWallet(e))) - movedToWallet(moves.filter(e => e.date <= today))
+      - sum(expenses.filter(e => !isWallet(e))) - sum(all.filter(e => e.paid && !isWallet(e))),
+    wallet: walletAt(period.to, today)
   };
 }
