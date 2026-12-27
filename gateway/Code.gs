@@ -164,20 +164,20 @@ function entriesIn(p, field) {
   return monthsIn(p).flatMap(k => monthData(k)[field].map(e => ({ ...e, bucket: k, date: dateOf(k, e.day) })))
     .filter(e => p.from <= e.date && e.date <= p.to);
 }
+// 週の始まりの日か。mode 'four'(標準)は火曜始まりで、月曜が祝日の週だけ水曜始まり(入金日の決まりと同じ)
+function isWeekStart(d, mode) {
+  const dow = toDate(d).getDay();
+  if (mode === 'sun') return dow === 0;
+  if (mode === 'mon') return dow === 1;
+  if (dow !== 2 && dow !== 3) return false;
+  const monday = addDays(d, 1 - dow);
+  return holidaysOf(Number(monday.slice(0, 4))).has(monday) === (dow === 3);
+}
 function splitWeeks(p, mode) {
   const weeks = [];
-  if (mode === 'four') {
-    // 7日ごと。最後の余りが3日以下なら前の週にまとめる(暦月なら 1・8・15・22日始まりの4週)
-    for (let from = p.from; from <= p.to; from = addDays(from, 7)) {
-      if (weeks.length && countDays(from, p.to) <= 3) weeks[weeks.length - 1].to = p.to;
-      else weeks.push({ from, to: addDays(from, 6) < p.to ? addDays(from, 6) : p.to });
-    }
-  } else {
-    const startDow = mode === 'sun' ? 0 : 1;
-    for (let d = p.from; d <= p.to; d = addDays(d, 1)) {
-      if (!weeks.length || toDate(d).getDay() === startDow) weeks.push({ from: d, to: d });
-      else weeks[weeks.length - 1].to = d;
-    }
+  for (let d = p.from; d <= p.to; d = addDays(d, 1)) {
+    if (!weeks.length || isWeekStart(d, mode)) weeks.push({ from: d, to: d });
+    else weeks[weeks.length - 1].to = d;
   }
   return weeks;
 }
