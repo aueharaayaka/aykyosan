@@ -254,30 +254,33 @@ function computeMonth(key, now) {
     w.spent = sum(w.expenses);
     w.share = shares[i];
     w.carry = 0;
+    w.carryTo = [];
+    w.carriedOut = false;
     w.past = w.to < today;
     w.now = w.from <= today && today <= w.to;
   });
 
-  // 週が終わったら、自由に使えるお金の残りを今週以降に日数割りで振り分け直す(月が終わったら振り分け先がないのでしない)
-  const rest = weeks.filter(w => !w.past);
-  const carried = state.settings.carry && rest.length > 0 && rest.length < weeks.length;
+  // 週が終わったら、自由に使えるお金の残りを後の週に日数割りで振り分け直す(月が終わったら振り分け先がないのでしない)。
+  // 古い週から順に行い、どの週へいくら移したか(carryTo)と、その週が受け取った額(carry)を残す
   let pool = living;
-  if (carried) {
-    pool -= weeks.filter(w => w.past).reduce((s, w) => s + w.spent + w.funTotal, 0);
-    splitByDays(Math.max(pool, 0), rest).forEach((c, i) => { rest[i].carry = c - rest[i].share; });
-  }
-  // 今週がオーバーしたら、週の終わりを待たずに先の週から引く(待つと、先の週の予算が手持ちを超えて見える)。余りは週が終わるまで動かさない
-  const later = weeks.filter(w => w.from > today);
-  const over = weeks.find(w => w.now && w.share + w.carry < w.spent + w.funTotal);
-  const cutLater = state.settings.carry && !!over && later.length > 0;
-  if (cutLater) {
-    pool -= over.spent + over.funTotal;
-    splitByDays(Math.max(pool, 0), later).forEach((c, i) => { later[i].carry = c - later[i].share; });
+  const passOn = (w, rest) => {
+    pool -= w.spent + w.funTotal;
+    splitByDays(Math.max(pool, 0), rest).forEach((c, i) => {
+      const amount = c - rest[i].share - rest[i].carry;
+      if (amount) w.carryTo.push({ no: rest[i].no, amount });
+      rest[i].carry += amount;
+    });
+    w.carriedOut = true;
+  };
+  if (state.settings.carry && weeks.some(w => !w.past)) {
+    weeks.filter(w => w.past).forEach(w => passOn(w, weeks.slice(w.no)));
+    // 今週がオーバーしたら、週の終わりを待たずに先の週から引く(待つと、先の週の予算が手持ちを超えて見える)。余りは週が終わるまで動かさない
+    const over = weeks.find(w => w.now && w.share + w.carry < w.spent + w.funTotal);
+    if (over && over.no < weeks.length) passOn(over, weeks.slice(over.no));
   }
   weeks.forEach(w => {
     w.budget = w.scheduledTotal + w.share + w.carry;
     w.left = w.share + w.carry - w.spent - w.funTotal;
-    w.carriedOut = (carried && w.past) || (cutLater && w === over);
   });
 
   const spent = sum(expenses);
