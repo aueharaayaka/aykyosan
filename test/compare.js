@@ -38,8 +38,9 @@ for (let i = 0; i < RUNS; i++) {
   months.forEach((a, n) => {
     const g = got[n];
     assert.deepStrictEqual(
-      [g.month, g.from, g.to, g.balance, g.spent, g.shortage, g.noIncome, g.weeks.map(w => [w.no, w.from, w.to, w.now, w.past, w.carriedOut, w.budget, w.scheduled, w.spent, w.left])],
-      [a.key, a.p.from, a.p.to, a.b.onHand, a.b.spent + a.b.paidTotal, a.b.shortage, !a.b.income, a.b.weeks.map(w => [w.no, w.from, w.to, w.now, w.past, w.carriedOut, w.budget, w.scheduledTotal, w.spent + w.funTotal, w.left])]);
+      [g.month, g.from, g.to, n ? 'なし' : g.balance, g.spent, g.shortage, g.noIncome, g.weeks.map(w => [w.no, w.from, w.to, w.now, w.past, w.carriedOut, w.budget, w.scheduled, w.spent, w.left])],
+      [a.key, a.p.from, a.p.to, n ? 'なし' : a.b.onHand + a.b.wallet, a.b.spent + a.b.paidTotal, a.b.shortage, !a.b.income, a.b.weeks.map(w => [w.no, w.from, w.to, w.now, w.past, w.carriedOut, w.budget, w.scheduledTotal, w.spent + w.funTotal, w.left])]);
+    if (n) assert(!('balance' in g), '来月以降の残高から財布の額が分かってしまう');
     g.weeks.forEach((w, x) => {
       const src = a.b.weeks[x];
       assert.strictEqual(w.items.length, src.scheduled.length + src.fun.length + src.expenses.length);

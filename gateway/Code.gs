@@ -1,5 +1,5 @@
 // 家計簿ビューの閲覧専用の窓口(Google Apps Script)。使い方は README.md
-// kakeibo の同期先からデータを読み、今月から再来月までの週ごとの予算と内訳・支出の合計・口座残高だけを返す。書き込みはできない。
+// kakeibo の同期先からデータを読み、今月から再来月までの週ごとの予算と内訳・支出の合計・手持ちの合計(口座+財布)だけを返す。書き込みはできない。
 
 // ▼ kakeibo の「設定」→「自動同期」→「URLをコピー」でコピーしたURLを、'' の間に貼り付ける
 const SYNC_URL = '';
@@ -38,7 +38,13 @@ function summarize(loaded, today) {
   state = loaded;
   const key = periodKeyFor(today);
   const months = [key, nextKey(key), nextKey(nextKey(key))].map(k => summarizeMonth(k, today));
-  return Object.assign({ app: VIEW_APP, ok: true, next: months.slice(1) }, months[0]);
+  const now = computeMonth(key, toDate(today));
+  return Object.assign({
+    app: VIEW_APP, ok: true, next: months.slice(1),
+    // 口座残高と財布の合計。内訳は渡さない。来月以降に入れると財布の額だけになって分かってしまうので、今月分だけに入れる
+    balance: now.onHand + now.wallet,
+    withWallet: true // 前の版の窓口(口座残高だけ)と画面で見分けるため
+  }, months[0]);
 }
 
 function summarizeMonth(key, today) {
@@ -47,7 +53,6 @@ function summarizeMonth(key, today) {
   const row = (e, planned) => ({ date: e.date, category: e.category, item: e.item || '', amount: e.amount, planned: planned, paid: planned && e.paid });
   return {
     month: key, from: period.from, to: period.to,
-    balance: b.onHand,
     spent: b.spent + b.paidTotal,
     noIncome: !b.income,
     shortage: b.shortage,

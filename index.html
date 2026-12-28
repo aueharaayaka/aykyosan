@@ -118,7 +118,7 @@
   </header>
   <div id="content" hidden>
     <dl class="card totals">
-      <div><dt>いまの口座残高</dt><dd class="num" id="balance"></dd></div>
+      <div><dt id="balance-label">いまの口座残高</dt><dd class="num" id="balance"></dd></div>
       <div><dt id="spent-label"></dt><dd class="num" id="spent"></dd></div>
     </dl>
     <p class="warn" id="old-gateway" hidden>窓口(Apps Script)が古い版のままなので、今月分だけを表示しています。来月以降と内訳を出すには、家計簿の持ち主が<a href="https://github.com/aueharaayaka/aykyosan/blob/HEAD/gateway/README.md#update" target="_blank" rel="noopener">窓口の更新</a>をしてください。</p>
@@ -281,7 +281,8 @@ function render() {
   document.getElementById('old-gateway').hidden = Array.isArray(data.next);
   const [y, m] = String(cur.month).split('-').map(num);
   document.getElementById('month').textContent = `${y}年${m}月`;
-  setYen('balance', data.balance); // 口座残高は「いま」の額なので、どの月を見ていても今月分のものを出す
+  document.getElementById('balance-label').textContent = data.withWallet ? 'いまの手持ち(口座+財布)' : 'いまの口座残高'; // 前の版の窓口は口座の分だけを返す
+  setYen('balance', data.balance); // 「いま」の額なので、どの月を見ていても今月分のものを出す
   setYen('spent', cur.spent);
   document.getElementById('spent-label').textContent = `${m}月分の支出の合計`;
   const warn = document.getElementById('warn');
